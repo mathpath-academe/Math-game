@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لعبة المسار الأقصر</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9f1ef;--card:#fff;--ink:#12303a;--muted:#5b747b;--line:#a9bcc0;--acc:#127c8a;--gold:#d99a00;--ok:#1f8a4c;--bad:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1d22;--card:#16292f;--ink:#e6f1f2;--muted:#93acb2;--line:#3d5961;--acc:#43b9c8;--gold:#f0b429;--ok:#4cc27f;--bad:#ef7a6c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1d22;--card:#16292f;--ink:#e6f1f2;--muted:#93acb2;--line:#3d5961;--acc:#43b9c8;--gold:#f0b429;--ok:#4cc27f;--bad:#ef7a6c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Tajawal",system-ui,sans-serif;line-height:1.7}
+main{max-width:720px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:2rem;font-weight:800;margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border-radius:14px;padding:14px;border:1px solid var(--line)}
+.stats{display:flex;gap:10px;margin:12px 0;flex-wrap:wrap}
+.stat{flex:1;min-width:100px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.stat b{display:block;font-size:1.6rem;font-weight:800}
+.stat span{color:var(--muted);font-size:.9rem}
+svg{width:100%;height:auto;display:block;direction:ltr}
+.edge{stroke:var(--line);stroke-width:3;stroke-linecap:round}
+.edge.on{stroke:var(--gold);stroke-width:7}
+.w{font-size:15px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:5px;text-anchor:middle;dominant-baseline:central}
+.node{cursor:pointer}
+.node circle{fill:var(--card);stroke:var(--acc);stroke-width:3}
+.node.on circle{fill:var(--gold);stroke:var(--gold)}
+.node.end circle{stroke:var(--ok);stroke-width:5}
+.node:focus-visible circle{stroke:var(--ink);stroke-width:5}
+.node text{font-size:17px;font-weight:800;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.node.on text{fill:#12303a}
+#msg{min-height:3.4em;margin:12px 0 4px;font-weight:700}
+#msg.ok{color:var(--ok)}#msg.bad{color:var(--bad)}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;background:var(--acc);color:#fff;min-height:44px}
+button.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.how{margin-top:20px;color:var(--muted)}
+.how p{margin:.3em 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>لعبة المسار الأقصر</h1>
+  <p class="lead">المسار هو سلسلة نقاط متصلة بخطوط، وطوله هو مجموع الأرقام المكتوبة على الخطوط. مهمتك: توصل من النقطة الخضراء إلى الهدف بأقل مجموع ممكن.</p>
+
+  <div class="stats">
+    <div class="stat"><b id="lvl">1</b><span>المرحلة</span></div>
+    <div class="stat"><b id="cost">0</b><span>طول مسارك</span></div>
+    <div class="stat"><b id="score">0</b><span>النقاط</span></div>
+  </div>
+
+  <div class="card"><svg id="board" viewBox="0 0 600 360" role="group" aria-label="لوحة اللعبة"></svg></div>
+
+  <div id="msg" role="status" aria-live="polite"></div>
+  <div class="btns">
+    <button id="undo" class="alt">تراجع خطوة</button>
+    <button id="reset" class="alt">ابدأ من جديد</button>
+    <button id="next" disabled>المرحلة التالية</button>
+  </div>
+
+  <div class="how">
+    <p>اضغط على نقطة مجاورة لتمدّ مسارك. اضغط على آخر نقطة لتتراجع.</p>
+    <p>الطريق الأقل خطوات مو دايم الأقصر. جمّع الأوزان قبل ما تقرر.</p>
+  </div>
+</main>
+
+<script>
+const LEVELS=[
+ {n:{A:[60,180],B:[200,70],C:[200,290],D:[380,70],E:[380,290],F:[540,180]},
+  e:[["A","B",2],["A","C",5],["B","C",1],["B","D",4],["C","E",3],["D","F",3],["E","F",2],["D","E",6]],s:"A",g:"F"},
+ {n:{S:[55,180],P:[170,60],Q:[170,300],R:[310,180],T:[430,60],U:[430,300],G:[545,180]},
+  e:[["S","P",3],["S","Q",2],["P","R",4],["Q","R",2],["P","T",6],["R","T",1],["R","U",5],["Q","U",7],["T","G",2],["U","G",1]],s:"S",g:"G"},
+ {n:{S:[50,180],a:[160,65],b:[160,295],c:[290,180],d:[300,45],e:[300,315],f:[430,180],G:[550,180]},
+  e:[["S","a",1],["S","b",4],["a","c",6],["a","d",2],["b","c",2],["b","e",5],["d","c",1],["d","f",7],["c","f",3],["c","e",2],["e","f",4],["f","G",2],["e","G",6],["d","G",9]],s:"S",g:"G"}
+];
+let li=0,path=[],score=0,done=false,best=0;
+const $=id=>document.getElementById(id);
+const w=(a,b)=>{const L=LEVELS[li];const x=L.e.find(e=>(e[0]==a&&e[1]==b)||(e[0]==b&&e[1]==a));return x?x[2]:null};
+function dijkstra(L){const d={};Object.keys(L.n).forEach(k=>d[k]=Infinity);d[L.s]=0;const seen=new Set();
+ while(true){let u=null;for(const k in d)if(!seen.has(k)&&(u===null||d[k]<d[u]))u=k;if(u===null||d[u]===Infinity)break;seen.add(u);
+  L.e.forEach(([a,b,c])=>{if(a==u&&d[u]+c<d[b])d[b]=d[u]+c;if(b==u&&d[u]+c<d[a])d[a]=d[u]+c})}
+ return d[L.g]}
+function cost(){let t=0;for(let i=1;i<path.length;i++)t+=w(path[i-1],path[i]);return t}
+function msg(t,c){const m=$("msg");m.textContent=t;m.className=c||""}
+function draw(){
+ const L=LEVELS[li],svg=$("board");let h="";
+ L.e.forEach(([a,b,c])=>{const A=L.n[a],B=L.n[b];
+  let on=false;for(let i=1;i<path.length;i++){const p=path[i-1],q=path[i];if((p==a&&q==b)||(p==b&&q==a))on=true}
+  h+=`<line class="edge${on?" on":""}" x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}"/>`;});
+ L.e.forEach(([a,b,c])=>{const A=L.n[a],B=L.n[b];h+=`<text class="w" x="${(A[0]+B[0])/2}" y="${(A[1]+B[1])/2}">${c}</text>`;});
+ for(const k in L.n){const p=L.n[k];const on=path.includes(k);
+  h+=`<g class="node${on?" on":""}${k==L.g?" end":""}" data-k="${k}" tabindex="0" role="button" aria-label="نقطة ${k}"><circle cx="${p[0]}" cy="${p[1]}" r="24"/><text x="${p[0]}" y="${p[1]}">${k}</text></g>`;}
+ svg.innerHTML=h;
+ svg.querySelectorAll(".node").forEach(g=>{g.onclick=()=>tap(g.dataset.k);g.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();tap(g.dataset.k)}}});
+ $("cost").textContent=cost();$("lvl").textContent=li+1;$("score").textContent=score;
+ $("undo").disabled=path.length<2||done;
+}
+function tap(k){
+ if(done)return;
+ const last=path[path.length-1];
+ if(k==last){if(path.length>1){path.pop();msg("")}draw();return}
+ if(w(last,k)===null){msg("هالنقطتين مو متصلتين. اختر نقطة مجاورة.","bad");return}
+ if(path.includes(k)){msg("مرّيت على هالنقطة من قبل.","bad");return}
+ path.push(k);msg("");
+ const L=LEVELS[li];
+ if(k==L.g){
+  done=true;const c=cost();
+  if(c==best){score+=10;msg(`ممتاز! طول مسارك ${c} وهو الأقصر فعلاً.`,"ok");
+   $("next").disabled=false;
+   if(li==LEVELS.length-1){$("next").textContent="العب من الأول";msg(`ختمت اللعبة! آخر مسار طوله ${c} وهو الأقصر. مجموع نقاطك ${score+0}.`,"ok")}
+  }else{msg(`وصلت بطول ${c}، لكن في مسار أقصر منه. جرّب مرة ثانية وقارن المجاميع.`,"bad");
+   setTimeout(()=>{path=[L.s];done=false;draw()},1800);}
+ }
+ draw();
+}
+function load(){const L=LEVELS[li];path=[L.s];done=false;best=dijkstra(L);msg("ابدأ من النقطة "+L.s+" ووصّل إلى "+L.g+".");$("next").disabled=true;$("next").textContent="المرحلة التالية";draw()}
+$("reset").onclick=load;
+$("undo").onclick=()=>{if(path.length>1&&!done){path.pop();msg("");draw()}};
+$("next").onclick=()=>{if(li==LEVELS.length-1){li=0;score=0}else li++;load()};
+load();
+</script>
+</body>
+</html>
